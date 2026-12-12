@@ -1,0 +1,29 @@
+# P2: pinned slim tag replaces python:latest (~1 GB -> ~150 MB, reproducible builds)
+FROM python:3.12-slim
+
+# P2: apt-get block removed. Nothing in requirements.txt compiles, so this drops
+#     attacker tools (curl/git/vim/gcc) and a slow build step.
+
+# P1: unprivileged user so the app doesn't run as root
+RUN useradd --create-home --uid 1000 appuser
+
+WORKDIR /app
+
+# P2: copy only the dependency list first so the install layer stays cached
+COPY requirements.txt .
+# P2: reruns only when requirements.txt changes, not on every code edit
+RUN pip install -r requirements.txt
+
+# P2: code copied last so edits don't bust the cache; --chown lets the non-root user read it
+COPY --chown=appuser:appuser . .
+
+# P1: FLASK_ENV, DEBUG and SECRET_KEY removed. Debug mode allows remote code
+#     execution, and ENV secrets are readable via docker inspect/history.
+
+# P1: everything after this line, including the app, runs as non-root
+USER appuser
+
+EXPOSE 5000
+
+# P1: Gunicorn replaces the Flask dev server; 0.0.0.0 makes it reachable from outside
+CMD ["gunicorn", "-b", "0.0.0.0:5000", "-w", "2", "app:app"]

@@ -1,0 +1,8 @@
+# P2: keeps secrets and junk out of the image and shrinks the build context
+.git
+__pycache__
+*.pyc
+.venv
+.env*
+secrets/
+Dockerfile
